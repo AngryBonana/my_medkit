@@ -1,8 +1,15 @@
 package com.example.medtracker.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.example.medtracker.data.CartItem
 import com.example.medtracker.data.CheckoutEvent
 import com.example.medtracker.data.MedicineViewModel
+import com.example.medtracker.data.ShoppingNotifier
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,6 +41,18 @@ fun CartScreen(vm: MedicineViewModel) {
     val loading by vm.checkoutLoading.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // Разрешение на уведомления (Android 13+): после ответа в любом случае продолжаем переход в магазин
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.checkout()
+    }
+    fun startCheckout() {
+        val needsPermission = Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (needsPermission) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.checkout()
+    }
     var confirmClear by remember { mutableStateOf(false) }
     var toRemove by remember { mutableStateOf<CartItem?>(null) }
 
@@ -41,7 +61,12 @@ fun CartScreen(vm: MedicineViewModel) {
         vm.checkoutEvents.collect { event ->
             when (event) {
                 is CheckoutEvent.Open -> {
-                    // TODO: если event.notFound не пустой — сообщить пользователю, что часть товаров не найдена
+                    // 1) уведомление со списком того, что нужно заказать
+                    val shown = ShoppingNotifier.show(context, event.lines)
+                    if (!shown) {
+                        scope.launch { snackbar.showSnackbar("Уведомления отключены — список в уведомление не отправлен") }
+                    }
+                    // 2) переход в магазин «Горздрав» в Яндекс Еде
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(event.url)))
                     } catch (e: ActivityNotFoundException) {
@@ -67,7 +92,7 @@ fun CartScreen(vm: MedicineViewModel) {
             if (cart.isNotEmpty()) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Button(
-                        onClick = { vm.checkout() },
+                        onClick = { startCheckout() },
                         enabled = !loading,
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                     ) {

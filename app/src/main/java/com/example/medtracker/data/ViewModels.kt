@@ -22,11 +22,11 @@ fun cartKey(name: String) = name.trim().lowercase()
 data class CartItem(val key: String, val name: String, val photoUri: Uri?, val quantity: Int)
 
 sealed interface CheckoutEvent {
-    data class Open(val url: String, val notFound: List<String>) : CheckoutEvent
+    data class Open(val url: String, val notFound: List<String>, val lines: List<CartLine>) : CheckoutEvent
     object Failed : CheckoutEvent
 }
 
-class MedicineViewModel(private val shop: ShopService = FakeShopService()) : ViewModel() {
+class MedicineViewModel(private val shop: ShopService = GorzdravShopService()) : ViewModel() {
     // TODO: заменить на репозиторий (Room / бэкенд)
     private val _items = MutableStateFlow(demoData())
     val items: StateFlow<List<Medicine>> = _items.asStateFlow()
@@ -103,7 +103,7 @@ class MedicineViewModel(private val shop: ShopService = FakeShopService()) : Vie
             val result = shop.createCheckout(lines)
             _checkoutLoading.value = false
             val event = result.fold(
-                onSuccess = { CheckoutEvent.Open(it.redirectUrl, it.notFound) },
+                onSuccess = { CheckoutEvent.Open(it.redirectUrl, it.notFound, lines) },
                 onFailure = { CheckoutEvent.Failed },
             )
             _checkoutEvents.send(event)

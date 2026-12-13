@@ -1,30 +1,35 @@
 package com.example.medtracker.data
 
-import kotlinx.coroutines.delay
-
-/** Одна позиция корзины, которую фронтенд отправляет бэкенду. */
+/** Одна позиция корзины. */
 data class CartLine(val name: String, val quantity: Int)
 
 /**
- * Ответ бэкенда.
- * @param redirectUrl ссылка на Яндекс Еду (аптеки), где уже собрана корзина
- * @param notFound названия, которые бэкенд не смог сопоставить с товарами (необязательно)
+ * Куда отправить пользователя.
+ * @param redirectUrl ссылка на магазин в Яндекс Еде
+ * @param notFound названия, которые не удалось сопоставить с товарами (на будущее, для бэкенда)
  */
 data class CheckoutResult(val redirectUrl: String, val notFound: List<String> = emptyList())
 
 /**
- * Точка подключения бэкенда. Контракт — в docs/BACKEND_CONTRACT.md.
- * Когда бэкенд будет готов: написать реализацию (например, на Retrofit)
- * и подставить её в MedicineViewModel вместо FakeShopService.
+ * Магазин "Горздрав" в Яндекс Еде.
+ * ВАЖНО: адрес не проверен — откройте магазин «Горздрав» на eda.yandex.ru в браузере и подставьте
+ * сюда точную ссылку из адресной строки, если эта не открывается.
+ */
+const val GORZDRAV_URL = "https://eda.yandex.ru/retail/gorzdrav_new"
+
+/**
+ * Точка подключения бэкенда (см. docs/BACKEND_CONTRACT.md). Когда появится автоматический
+ * перенос товаров в корзину магазина, нужно написать другую реализацию этого интерфейса.
  */
 interface ShopService {
     suspend fun createCheckout(lines: List<CartLine>): Result<CheckoutResult>
 }
 
-/** Заглушка до появления бэкенда: просто открывает главную страницу Яндекс Еды. */
-class FakeShopService : ShopService {
-    override suspend fun createCheckout(lines: List<CartLine>): Result<CheckoutResult> {
-        delay(800) // имитация сетевого запроса
-        return Result.success(CheckoutResult("https://eda.yandex.ru/"))
-    }
+/**
+ * Текущее поведение: товары не переносятся, просто открывается магазин «Горздрав»;
+ * сам список приложение показывает уведомлением (см. ShoppingNotifier).
+ */
+class GorzdravShopService : ShopService {
+    override suspend fun createCheckout(lines: List<CartLine>): Result<CheckoutResult> =
+        Result.success(CheckoutResult(GORZDRAV_URL))
 }

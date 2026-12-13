@@ -154,7 +154,7 @@ private val LightScheme = lightColorScheme(
  *  - REALISM_FONT_SCALE_EN — английские буквы и знаки препинания (res/font/medical_english.ttf)
  */
 const val REALISM_FONT_SCALE_RU = 1.5f
-const val REALISM_FONT_SCALE_EN = 1.5f
+const val REALISM_FONT_SCALE_EN = 3f
 
 private fun TextStyle.medical() = copy(
     fontFamily = MedicalFamily,
