@@ -1,15 +1,31 @@
 package com.example.medtracker.data
 
+import android.app.Application
 import android.net.Uri
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.medtracker.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** Одинаковые названия (без учёта регистра и пробелов по краям) считаются одним товаром. */
@@ -26,10 +42,27 @@ sealed interface CheckoutEvent {
     object Failed : CheckoutEvent
 }
 
-class MedicineViewModel(private val shop: ShopService = GorzdravShopService()) : ViewModel() {
-    // TODO: заменить на репозиторий (Room / бэкенд)
-    private val _items = MutableStateFlow(demoData())
-    val items: StateFlow<List<Medicine>> = _items.asStateFlow()
+@OptIn(ExperimentalCoroutinesApi::class)
+class MedicineViewModel(app: Application) : AndroidViewModel(app) {
+    private val services = MedkitServices.get(app)
+    private val resources = app.resources
+    private val shop: ShopService = GorzdravShopService()
+    private val owner get() = services.sessions.session.value?.owner ?: GUEST_OWNER
+    private val owners = services.sessions.session.map { it?.owner ?: GUEST_OWNER }.distinctUntilChanged()
+    private val errors = Channel<String>(Channel.BUFFERED)
+    val messages = errors.receiveAsFlow()
+
+    val items: StateFlow<List<Medicine>> = owners.flatMapLatest { activeOwner ->
+        flow {
+            emit(emptyList())
+            emitAll(services.medicines.changes.map {
+                withContext(Dispatchers.IO) { services.medicines.list(activeOwner) }
+            })
+        }.catch { errors.send(resources.getString(R.string.medicine_read_error)) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _saving = MutableStateFlow(false)
+    val saving = _saving.asStateFlow()
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -49,24 +82,68 @@ class MedicineViewModel(private val shop: ShopService = GorzdravShopService()) :
     private val _checkoutEvents = Channel<CheckoutEvent>(Channel.BUFFERED)
     val checkoutEvents = _checkoutEvents.receiveAsFlow()
 
+    init {
+        viewModelScope.launch { owners.drop(1).collect { clearCart() } }
+    }
+
     fun setQuery(q: String) { _query.value = q }
     fun setStatusFilter(s: ExpiryStatus?) { _statusFilter.value = s }
     fun setShoppingMode(on: Boolean) { _shopping.value = on }
 
-    fun add(name: String, photo: Uri?, made: LocalDate, expiry: LocalDate) {
-        _items.update { it + Medicine(System.currentTimeMillis(), name.trim(), photo, made, expiry) }
+    fun add(name: String, photo: Uri?, made: LocalDate, expiry: LocalDate, onSaved: () -> Unit) {
+        if (_saving.value) return
+        val activeOwner = owner
+        _saving.value = true
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { services.edit(activeOwner) { add(activeOwner, name, photo, made, expiry) } }
+                if (owner == activeOwner) onSaved()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errors.send(resources.getString(R.string.medicine_save_error))
+            } finally {
+                _saving.value = false
+            }
+        }
     }
 
     /** Прикрепляет (заменяет) фото у существующей карточки; в корзине фото подставляется, если там его ещё нет. */
-    fun setPhoto(id: Long, photo: Uri?) {
-        val name = _items.value.firstOrNull { it.id == id }?.name ?: return
-        _items.update { list -> list.map { if (it.id == id) it.copy(photoUri = photo) else it } }
-        val key = cartKey(name)
-        _cart.update { list -> list.map { if (it.key == key && it.photoUri == null) it.copy(photoUri = photo) else it } }
+    fun setPhoto(id: String, photo: Uri?) {
+        val activeOwner = owner
+        val hadItem = items.value.any { it.id == id }
+        if (!hadItem) return
+        viewModelScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    services.edit(activeOwner) { setPhoto(activeOwner, id, photo) }
+                } ?: return@launch
+                if (owner != activeOwner) return@launch
+                val key = cartKey(updated.name)
+                _cart.update { list ->
+                    list.map { if (it.key == key && it.photoUri == null) it.copy(photoUri = photo) else it }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errors.send(resources.getString(R.string.medicine_photo_save_error))
+            }
+        }
     }
 
     /** Удаляет только из аптечки; корзина не затрагивается. */
-    fun delete(id: Long) { _items.update { list -> list.filterNot { it.id == id } } }
+    fun delete(id: String) {
+        val activeOwner = owner
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { services.edit(activeOwner) { delete(activeOwner, id) } }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errors.send(resources.getString(R.string.medicine_delete_error))
+            }
+        }
+    }
 
     // ---- Корзина ----
 
@@ -94,14 +171,16 @@ class MedicineViewModel(private val shop: ShopService = GorzdravShopService()) :
     fun removeFromCart(key: String) { _cart.update { list -> list.filterNot { it.key == key } } }
     fun clearCart() { _cart.value = emptyList() }
 
-    /** "Перейти в магазин": отправляет корзину бэкенду и сообщает экрану, что открыть. */
+    /** Получает адрес магазина и сообщает экрану, что открыть. */
     fun checkout() {
+        val activeOwner = owner
         val lines = _cart.value.map { CartLine(it.name, it.quantity) }
         if (lines.isEmpty() || _checkoutLoading.value) return
         viewModelScope.launch {
             _checkoutLoading.value = true
             val result = shop.createCheckout(lines)
             _checkoutLoading.value = false
+            if (owner != activeOwner) return@launch
             val event = result.fold(
                 onSuccess = { CheckoutEvent.Open(it.redirectUrl, it.notFound, lines) },
                 onFailure = { CheckoutEvent.Failed },
@@ -120,25 +199,75 @@ class MedicineViewModel(private val shop: ShopService = GorzdravShopService()) :
             .toList()
     }
 
-    private fun demoData(): List<Medicine> {
-        val t = LocalDate.now()
-        return listOf(
-            Medicine(1, "Парацетамол", null, t.minusYears(2), t.plusYears(1)),
-            Medicine(2, "Ибупрофен", null, t.minusYears(2).plusDays(20), t.plusDays(25)),
-            Medicine(3, "Активированный уголь", null, t.minusYears(3), t.minusDays(10)),
-        )
-    }
 }
 
-class AuthViewModel : ViewModel() {
-    private val _email = MutableStateFlow<String?>(null)
-    val email: StateFlow<String?> = _email.asStateFlow()
-    val isLoggedIn get() = _email.value != null
+data class AccountState(val email: String? = null, val needsSignIn: Boolean = false)
 
-    // TODO: заменить на реальный запрос к бэкенду
-    fun login(email: String) { _email.value = email }
-    fun register(email: String) { _email.value = email }
-    fun logout() { _email.value = null }
+class AuthViewModel(app: Application) : AndroidViewModel(app) {
+    private val services = MedkitServices.get(app)
+    private val resources = app.resources
+    private val session = services.sessions.session
+    private val _busy = MutableStateFlow(false)
+    val busy = _busy.asStateFlow()
+    private val _error = MutableStateFlow<String?>(null)
+    val error = _error.asStateFlow()
+
+    val account = session.map { it.toAccountState() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, session.value.toAccountState())
+
+    fun submit(email: String, password: String, register: Boolean, onSuccess: () -> Unit) {
+        if (_busy.value) return
+        _busy.value = true
+        _error.value = null
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val authenticated = services.api.authenticate(email, password, register)
+                    services.startAccount(authenticated)
+                }
+                onSuccess()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: BackendStatus) {
+                _error.value = resources.getString(when (error.status) {
+                    400 -> R.string.account_invalid_input
+                    401 -> R.string.account_invalid_credentials
+                    409 -> R.string.account_email_exists
+                    else -> R.string.account_server_unavailable
+                })
+            } catch (_: BackendUnavailable) {
+                _error.value = resources.getString(R.string.account_server_not_configured)
+            } catch (_: java.io.IOException) {
+                _error.value = resources.getString(R.string.account_connection_error)
+            } catch (_: Exception) {
+                _error.value = resources.getString(R.string.account_session_error)
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    fun dismissError() {
+        _error.value = null
+    }
+
+    fun logout(onFailure: () -> Unit) {
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { services.logout() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                onFailure()
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    private fun AccountSession?.toAccountState() = AccountState(this?.email, this != null && token == null)
 }
 
 fun isValidEmail(s: String) = android.util.Patterns.EMAIL_ADDRESS.matcher(s).matches()

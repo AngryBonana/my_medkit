@@ -2,6 +2,7 @@ package com.example.medtracker.ui
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +26,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.compose.ui.res.stringResource
+import com.example.medtracker.R
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -78,6 +81,7 @@ object DateMaskTransformation : VisualTransformation {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddMedicineScreen(
+    saving: Boolean,
     onSave: (name: String, photo: Uri?, made: LocalDate, expiry: LocalDate) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -93,6 +97,9 @@ fun AddMedicineScreen(
     val made = parseDate(madeDigits)
     val expiry = parseDate(expiryDigits)
     val datesInvalid = made != null && expiry != null && !expiry.isAfter(made)
+    val trimmedName = name.trim()
+    val nameTooLong = Character.codePointCount(trimmedName, 0, trimmedName.length) > 200
+    BackHandler(enabled = saving) {}
 
     fun closeCrop() {
         cameraFile?.delete()
@@ -131,7 +138,9 @@ fun AddMedicineScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Новый медикамент") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") } },
+                navigationIcon = {
+                    IconButton(onClick = onBack, enabled = !saving) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+                },
                 colors = appTopBarColors(),
             )
         },
@@ -158,16 +167,21 @@ fun AddMedicineScreen(
                     val file = File(dir, "raw_${System.currentTimeMillis()}.jpg")
                     cameraFile = file
                     camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
-                }, modifier = Modifier.weight(1f)) { Text("Сфотографировать") }
-                AppOutlinedButton(onClick = {
-                    gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }, modifier = Modifier.weight(1f)) { Text("Из галереи") }
+                }, enabled = !saving, modifier = Modifier.weight(1f)) { Text("Сфотографировать") }
+                AppOutlinedButton(
+                    onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    enabled = !saving,
+                    modifier = Modifier.weight(1f),
+                ) { Text("Из галереи") }
             }
 
             OutlinedTextField(
                 value = name, onValueChange = { name = it }, label = { Text("Название") },
-                singleLine = true, isError = submitted && name.isBlank(),
-                supportingText = { if (submitted && name.isBlank()) Text("Введите название") },
+                singleLine = true, isError = submitted && (name.isBlank() || nameTooLong),
+                supportingText = {
+                    if (submitted && name.isBlank()) Text("Введите название")
+                    if (submitted && nameTooLong) Text(stringResource(R.string.medicine_name_too_long, 200))
+                },
                 colors = fieldColors(), modifier = Modifier.fillMaxWidth(),
             )
             DateField("Дата производства", madeDigits, submitted) { madeDigits = it }
@@ -182,14 +196,15 @@ fun AddMedicineScreen(
             // TODO: кнопка "Распознать с упаковки (ИИ)" — если функционал будет
             Spacer(Modifier.height(4.dp))
             Button(
+                enabled = !saving,
                 onClick = {
                     submitted = true
-                    if (name.isNotBlank() && made != null && expiry != null && !datesInvalid) {
-                        onSave(name, photo, made, expiry)
+                    if (trimmedName.isNotEmpty() && !nameTooLong && made != null && expiry != null && !datesInvalid) {
+                        onSave(trimmedName, photo, made, expiry)
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Сохранить") }
+            ) { Text(if (saving) stringResource(R.string.medicine_saving) else "Сохранить") }
         }
     }
 }

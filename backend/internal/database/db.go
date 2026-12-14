@@ -32,6 +32,22 @@ CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id
 	ON password_reset_tokens(user_id);
 `
 
+const medicinesSchemaSQL = `
+CREATE TABLE IF NOT EXISTS medicines (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    manufacture_date TEXT NOT NULL,
+    expiry_date TEXT NOT NULL,
+    photo BLOB,
+    deleted INTEGER NOT NULL,
+    revision INTEGER NOT NULL,
+    mutation_id TEXT NOT NULL,
+    PRIMARY KEY (user_id, id),
+    UNIQUE (user_id, revision)
+);
+`
+
 // Open initializes a SQLite database connection, configures pragmas, and applies schema migrations.
 func Open(ctx context.Context, dsn string) (*sql.DB, error) {
 	db, err := sql.Open("sqlite", dsn)
@@ -71,10 +87,29 @@ func Open(ctx context.Context, dsn string) (*sql.DB, error) {
 	return db, nil
 }
 
-// Migrate creates the initial user and password reset tables if they do not exist.
+// Migrate upgrades both existing databases and fresh installations.
 func Migrate(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, schemaSQL); err != nil {
-		return fmt.Errorf("apply schema: %w", err)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin migrations: %w", err)
 	}
-	return nil
+	defer tx.Rollback()
+
+	var version int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return fmt.Errorf("read schema version: %w", err)
+	}
+	migrations := []string{schemaSQL, medicinesSchemaSQL}
+	if version < 0 || version > len(migrations) {
+		return fmt.Errorf("unsupported schema version %d", version)
+	}
+	for i := version; i < len(migrations); i++ {
+		if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
+			return fmt.Errorf("apply migration %d: %w", i+1, err)
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
+			return fmt.Errorf("set schema version %d: %w", i+1, err)
+		}
+	}
+	return tx.Commit()
 }

@@ -21,7 +21,7 @@ func openTestDB(t *testing.T) *sql.DB {
 	return db
 }
 
-func TestSchemaContainsOnlyUserTables(t *testing.T) {
+func TestSchemaContainsExpectedTables(t *testing.T) {
 	db := openTestDB(t)
 	rows, err := db.Query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
 	if err != nil {
@@ -41,13 +41,50 @@ func TestSchemaContainsOnlyUserTables(t *testing.T) {
 		t.Fatalf("iterate tables: %v", err)
 	}
 
-	want := []string{"password_reset_tokens", "users"}
+	want := []string{"medicines", "password_reset_tokens", "users"}
 	if len(tables) != len(want) {
 		t.Fatalf("got tables %v, want %v", tables, want)
 	}
 	for i := range want {
 		if tables[i] != want[i] {
 			t.Fatalf("got tables %v, want %v", tables, want)
+		}
+	}
+}
+
+func TestMigrateExistingUserDatabase(t *testing.T) {
+	ctx := context.Background()
+	path := t.TempDir() + "/existing.db"
+	legacy, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer legacy.Close()
+	if _, err := legacy.ExecContext(ctx, schemaSQL); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewUserRepository(legacy).CreateUser(ctx, "existing@example.com", "hash"); err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := 0; i < 2; i++ {
+		upgraded, err := Open(ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer upgraded.Close()
+		user, err := NewUserRepository(upgraded).GetUserByEmail(ctx, "existing@example.com")
+		if err != nil || user.PasswordHash != "hash" {
+			t.Fatalf("existing user did not survive the upgrade: %v", err)
+		}
+		if _, err := NewMedicineRepository(upgraded).Changes(ctx, user.ID, 0, 10); err != nil {
+			t.Fatal(err)
+		}
+		if err := upgraded.Close(); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

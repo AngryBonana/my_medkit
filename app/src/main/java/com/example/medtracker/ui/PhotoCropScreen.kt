@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -37,6 +38,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.UUID
+import com.example.medtracker.R
 import kotlin.math.roundToInt
 
 private const val OUTPUT_SIZE = 1024
@@ -89,9 +94,25 @@ private fun exportSquare(context: Context, bmp: Bitmap, scale: Float, offset: Of
     val left = (OUTPUT_SIZE - w) / 2f + offset.x * k
     val top = (OUTPUT_SIZE - h) / 2f + offset.y * k
     canvas.drawBitmap(bmp, null, RectF(left, top, left + w, top + h), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    val jpeg = ByteArrayOutputStream()
+    try {
+        for (quality in listOf(90, 75, 55, 35, 15)) {
+            jpeg.reset()
+            if (!out.compress(Bitmap.CompressFormat.JPEG, quality, jpeg)) throw IOException("JPEG export failed")
+            if (jpeg.size() <= 512 * 1024) break
+        }
+    } finally {
+        out.recycle()
+    }
+    if (jpeg.size() > 512 * 1024) throw IOException("JPEG exceeds sync limit")
     val dir = File(context.filesDir, "images").apply { mkdirs() }
-    val file = File(dir, "med_${System.currentTimeMillis()}.jpg")
-    FileOutputStream(file).use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+    val file = File(dir, "med_${UUID.randomUUID()}.jpg")
+    try {
+        FileOutputStream(file).use(jpeg::writeTo)
+    } catch (error: IOException) {
+        file.delete()
+        throw error
+    }
     return Uri.fromFile(file)
 }
 
@@ -103,6 +124,8 @@ fun PhotoCropScreen(source: Uri, onCancel: () -> Unit, onDone: (Uri) -> Unit) {
     var bitmap by remember(source) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(source) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val saveError = stringResource(R.string.medicine_photo_save_error)
 
     LaunchedEffect(source) {
         bitmap = withContext(Dispatchers.IO) { loadBitmap(context, source) }
@@ -110,6 +133,7 @@ fun PhotoCropScreen(source: Uri, onCancel: () -> Unit, onDone: (Uri) -> Unit) {
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Выберите кадр") },
@@ -136,9 +160,14 @@ fun PhotoCropScreen(source: Uri, onCancel: () -> Unit, onDone: (Uri) -> Unit) {
             else -> CropContent(bmp, saving, Modifier.padding(padding)) { scale, offset, framePx ->
                 scope.launch {
                     saving = true
-                    val uri = withContext(Dispatchers.IO) { exportSquare(context, bmp, scale, offset, framePx) }
-                    saving = false
-                    onDone(uri)
+                    try {
+                        val uri = withContext(Dispatchers.IO) { exportSquare(context, bmp, scale, offset, framePx) }
+                        onDone(uri)
+                    } catch (_: IOException) {
+                        snackbar.showSnackbar(saveError)
+                    } finally {
+                        saving = false
+                    }
                 }
             }
         }

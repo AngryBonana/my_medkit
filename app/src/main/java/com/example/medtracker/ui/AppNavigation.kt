@@ -9,6 +9,8 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -16,6 +18,9 @@ import androidx.navigation.compose.*
 import com.example.medtracker.data.AuthViewModel
 import com.example.medtracker.data.MedicineViewModel
 import com.example.medtracker.data.SettingsViewModel
+import com.example.medtracker.R
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 private object Route {
     const val LOGIN = "login"
@@ -32,17 +37,25 @@ fun AppRoot() {
     val auth: AuthViewModel = viewModel()
     val meds: MedicineViewModel = viewModel()
     val settings: SettingsViewModel = viewModel()
-    val lightTheme by settings.lightTheme.collectAsState()
-    val realism by settings.realism.collectAsState()
-    val email by auth.email.collectAsState()
-    val cart by meds.cart.collectAsState()
+    val lightTheme by settings.lightTheme.collectAsStateWithLifecycle()
+    val realism by settings.realism.collectAsStateWithLifecycle()
+    val account by auth.account.collectAsStateWithLifecycle()
+    val authBusy by auth.busy.collectAsStateWithLifecycle()
+    val authError by auth.error.collectAsStateWithLifecycle()
+    val saving by meds.saving.collectAsStateWithLifecycle()
+    val cart by meds.cart.collectAsStateWithLifecycle()
     val cartCount = cart.sumOf { it.quantity }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val logoutError = stringResource(R.string.account_logout_error)
+    LaunchedEffect(meds) { meds.messages.collect { snackbar.showSnackbar(it) } }
 
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
     val showBottomBar = current == Route.PHARMACY || current == Route.CART || current == Route.SETTINGS
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(containerColor = BarColor) {
@@ -76,18 +89,30 @@ fun AppRoot() {
     ) { padding ->
         NavHost(
             nav,
-            startDestination = if (auth.isLoggedIn) Route.PHARMACY else Route.LOGIN,
+            startDestination = Route.PHARMACY,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Route.LOGIN) {
-                AuthScreen(false,
-                    onSubmit = { auth.login(it); nav.navigate(Route.PHARMACY) { popUpTo(Route.LOGIN) { inclusive = true } } },
-                    onSwitchMode = { nav.navigate(Route.REGISTER) })
-            }
-            composable(Route.REGISTER) {
-                AuthScreen(true,
-                    onSubmit = { auth.register(it); nav.navigate(Route.PHARMACY) { popUpTo(Route.LOGIN) { inclusive = true } } },
-                    onSwitchMode = { nav.popBackStack() })
+            for (route in listOf(Route.LOGIN, Route.REGISTER)) {
+                composable(route) {
+                    val register = route == Route.REGISTER
+                    AuthScreen(
+                        isRegister = register,
+                        busy = authBusy,
+                        error = authError,
+                        onSubmit = { email, password ->
+                            auth.submit(email, password, register) {
+                                val destination = nav.currentDestination?.route
+                                if (destination == Route.LOGIN || destination == Route.REGISTER) {
+                                    nav.popBackStack(Route.SETTINGS, inclusive = false)
+                                }
+                            }
+                        },
+                        onSwitchMode = {
+                            auth.dismissError()
+                            if (register) nav.popBackStack() else nav.navigate(Route.REGISTER)
+                        },
+                    )
+                }
             }
             composable(Route.PHARMACY) {
                 MedicineListScreen(meds, onAddClick = { nav.navigate(Route.ADD) })
@@ -95,17 +120,28 @@ fun AppRoot() {
             composable(Route.CART) { CartScreen(meds) }
             composable(Route.ADD) {
                 AddMedicineScreen(
-                    onSave = { n, p, m, e -> meds.add(n, p, m, e); nav.popBackStack() },
+                    saving = saving,
+                    onSave = { n, p, m, e ->
+                        meds.add(n, p, m, e) {
+                            if (nav.currentDestination?.route == Route.ADD) nav.popBackStack()
+                        }
+                    },
                     onBack = { nav.popBackStack() },
                 )
             }
             composable(Route.SETTINGS) {
                 SettingsScreen(
-                    email, lightTheme, settings::setLightTheme, realism, settings::setRealism,
-                    onLogout = {
-                        auth.logout()
-                        nav.navigate(Route.LOGIN) { popUpTo(0) { inclusive = true } }
+                    account = account,
+                    accountBusy = authBusy,
+                    lightTheme = lightTheme,
+                    onLightThemeChange = settings::setLightTheme,
+                    realism = realism,
+                    onRealismChange = settings::setRealism,
+                    onLogin = {
+                        auth.dismissError()
+                        nav.navigate(Route.LOGIN)
                     },
+                    onLogout = { auth.logout { scope.launch { snackbar.showSnackbar(logoutError) } } },
                 )
             }
         }

@@ -8,7 +8,7 @@ import java.time.temporal.ChronoUnit
 enum class ExpiryStatus { EXPIRED, SOON, GOOD }
 
 data class Medicine(
-    val id: Long,
+    val id: String,
     val name: String,
     val photoUri: Uri?,
     val manufactureDate: LocalDate,

@@ -230,9 +230,15 @@ fun AppTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @
 }
 
 @Composable
-fun AppOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun AppOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
     OutlinedButton(
         onClick = onClick, modifier = modifier,
+        enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
         border = BorderStroke(1.dp, OutlineColor),
         content = content,

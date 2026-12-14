@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,18 +65,18 @@ fun PhotoSquare(uri: Uri?, modifier: Modifier = Modifier) {
 @Composable
 fun MedicineListScreen(vm: MedicineViewModel, onAddClick: () -> Unit) {
     val context = LocalContext.current
-    val allMeds by vm.items.collectAsState()
-    val query by vm.query.collectAsState()
-    val filter by vm.statusFilter.collectAsState()
-    val shopping by vm.shoppingMode.collectAsState()
-    val cart by vm.cart.collectAsState()
+    val allMeds by vm.items.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
+    val filter by vm.statusFilter.collectAsStateWithLifecycle()
+    val shopping by vm.shoppingMode.collectAsStateWithLifecycle()
+    val cart by vm.cart.collectAsStateWithLifecycle()
     val list = vm.visible(allMeds, query, filter)
     val cartQty = cart.associate { it.key to it.quantity }
     var toDelete by remember { mutableStateOf<Medicine?>(null) }
-    var selectedId by remember { mutableStateOf<Long?>(null) } // открытая карточка с деталями
+    var selectedId by remember { mutableStateOf<String?>(null) } // открытая карточка с деталями
 
     // Прикрепление фото к уже созданной карточке без фото
-    var attachId by remember { mutableStateOf<Long?>(null) }
+    var attachId by remember { mutableStateOf<String?>(null) }
     var cropSource by remember { mutableStateOf<Uri?>(null) }
     var cameraFile by remember { mutableStateOf<File?>(null) }
 

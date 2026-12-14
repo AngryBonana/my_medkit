@@ -13,6 +13,7 @@ import (
 	"my_medkit/internal/auth"
 	"my_medkit/internal/config"
 	"my_medkit/internal/database"
+	"my_medkit/internal/medicines"
 )
 
 func main() {
@@ -45,6 +46,7 @@ func main() {
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
 	authHandler.RegisterRoutes(mux)
+	medicines.RegisterRoutes(mux, database.NewMedicineRepository(db), tokenManager)
 
 	server := &http.Server{
 		Addr:              cfg.Addr,

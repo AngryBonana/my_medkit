@@ -132,12 +132,10 @@ func (s *Service) RequestPasswordReset(ctx context.Context, rawEmail string) (st
 		return "", err
 	}
 
+	s.logger.Info("password reset token issued", "user_id", user.ID)
 	if s.exposeResetToken {
-		s.logger.Info("password reset token issued", "user_id", user.ID, "email", user.Email, "reset_token", rawToken)
 		return rawToken, nil
 	}
-
-	s.logger.Info("password reset token issued", "user_id", user.ID, "email", user.Email)
 	return "", nil
 }
 
