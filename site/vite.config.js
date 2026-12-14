@@ -1,13 +1,15 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, statSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { apk } from './scripts/apk.mjs';
 import config from './config/game.json' with { type: 'json' };
 import { validateGameConfig } from './src/features/game/validate-config.js';
 
-validateGameConfig(config);
+const textures = fileURLToPath(new URL('./src/assets/game-textures/', import.meta.url));
+validateGameConfig(config, (src) => statSync(join(textures, src), { throwIfNoEntry: false })?.isFile());
 
 const pages = ['index.html', 'features/index.html', 'play/index.html', 'download/index.html'];
 

@@ -41,8 +41,12 @@
       "name": "Запасная коробочка",
       "shape": "box",
       "label": "+",
-      "color": "#f8cf56",
-      "accent": "#fff3c9",
+      "color": "#f3f4f4",
+      "accent": "#071745",
+      "textures": {
+        "front": { "src": "package-example.png", "crop": [0.061, 0.213, 0.894, 0.625] },
+        "top": { "src": "package-example.png", "crop": [0.067, 0.122, 0.869, 0.075] }
+      },
       "weight": 7,
       "effect": { "score": 2, "lives": 1 }
     },

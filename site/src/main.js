@@ -29,7 +29,7 @@ if (page === 'play') {
     start.textContent = 'Загрузка игры…';
     try {
       const { mountGame } = await import('./features/game/game.js');
-      mountGame(arena);
+      await mountGame(arena);
       start.removeEventListener('click', loadGame);
     } catch (error) {
       console.error(error);

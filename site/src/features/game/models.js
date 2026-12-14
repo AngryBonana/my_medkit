@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { boxFaces } from './texture-options.js';
 
 const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.47 });
 const orange = material(0xff762e);
@@ -9,6 +10,7 @@ const ink = material(0x301c19);
 const pink = material(0xff877b);
 const star = material(0xfaf49f);
 const sphere = new THREE.SphereGeometry(1, 16, 12);
+const capsuleBody = new THREE.CapsuleGeometry(0.21, 0.46, 8, 24);
 const pillTip = new THREE.SphereGeometry(0.21, 20, 12);
 const pillBarrel = new THREE.CylinderGeometry(0.21, 0.21, 0.23, 20);
 const blisterBase = new RoundedBoxGeometry(0.83, 0.58, 0.12, 2, 0.07);
@@ -73,26 +75,40 @@ function addLabel(group, label, y, z, width) {
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }), 0, y, z);
 }
 
-export function fallingObject({ shape, color, accent, label, scale = 1 }) {
+function texturedMaterial(map, fallback) {
+  return map ? new THREE.MeshStandardMaterial({ map, roughness: 0.55 }) : fallback;
+}
+
+export function fallingObject({ shape, color, accent, label, scale = 1, texture, textures }, textureFor) {
   const item = new THREE.Group();
   const base = material(color);
   const detail = material(accent);
+  const map = textureFor(texture);
   if (shape === 'blister') {
-    mesh(item, blisterBase, base);
+    mesh(item, blisterBase, texturedMaterial(map, base));
     for (const x of [-0.24, 0, 0.24]) {
       for (const y of [-0.13, 0.13]) ellipsoid(item, detail, x, y, 0.065, 0.085, 0.085, 0.066);
     }
   } else if (shape === 'box') {
-    box(item, base, 0, 0, 0, 1.03, 0.62, 0.39);
-    box(item, detail, 0, 0, 0.202, 0.9, 0.31, 0.026);
-    addLabel(item, label, 0, 0.22, 0.73);
+    // Order matches the material groups of BoxGeometry and RoundedBoxGeometry.
+    const maps = boxFaces.map((face) => textureFor(textures?.[face]) ?? (face === 'front' ? map : null));
+    const hasTexture = maps.some(Boolean);
+    const depth = hasTexture ? 0.26 : 0.39;
+    const paints = maps.map((faceMap) => texturedMaterial(faceMap, base));
+    box(item, paints, 0, 0, 0, hasTexture ? 1.18 : 1.03, hasTexture ? 0.49 : 0.62, depth);
+    if (!maps[boxFaces.indexOf('front')]) {
+      box(item, detail, 0, 0, depth / 2 + 0.007, 0.9, 0.31, 0.026);
+      addLabel(item, label, 0, depth / 2 + 0.025, 0.73);
+    }
   } else if (shape === 'car') {
-    box(item, base, 0, -0.07, 0, 1.52, 0.41, 0.64, 0.09);
+    box(item, texturedMaterial(map, base), 0, -0.07, 0, 1.52, 0.41, 0.64, 0.09);
     box(item, base, -0.14, 0.23, 0, 0.94, 0.37, 0.6, 0.09);
     box(item, glass, -0.15, 0.25, 0.31, 0.72, 0.2, 0.025);
     box(item, base, -0.18, 0.25, 0.33, 0.055, 0.2, 0.016);
-    box(item, detail, 0, -0.04, 0.324, 1.3, 0.16, 0.035);
-    addLabel(item, label, -0.043, 0.35, 0.67);
+    if (!map) {
+      box(item, detail, 0, -0.04, 0.324, 1.3, 0.16, 0.035);
+      addLabel(item, label, -0.043, 0.35, 0.67);
+    }
     box(item, siren, -0.26, 0.45, 0, 0.22, 0.12, 0.34);
     box(item, sirenRed, -0.04, 0.45, 0, 0.18, 0.12, 0.34);
     for (const x of [-0.47, 0.49]) {
@@ -101,6 +117,8 @@ export function fallingObject({ shape, color, accent, label, scale = 1 }) {
         ellipsoid(item, hub, x, -0.27, z * 1.27, 0.084, 0.084, 0.028);
       }
     }
+  } else if (map) {
+    mesh(item, capsuleBody, texturedMaterial(map, base));
   } else {
     mesh(item, pillBarrel, base, 0, 0.113);
     mesh(item, pillBarrel, detail, 0, -0.113);

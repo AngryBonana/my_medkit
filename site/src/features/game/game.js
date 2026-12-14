@@ -3,13 +3,16 @@ import config from '../../../config/game.json';
 import { fallingObject, mascot, sparks } from './models.js';
 
 import { activeTimeEffect, applyEffect, difficultyAt, effectText, pickItem } from './rules.js';
+import { loadGameTextures } from './textures.js';
 
 const { progression, items } = config;
 const HALF_HEIGHT = 4;
 const PLAYER_Y = -2.95;
 const directions = new Map([['ArrowLeft', -1], ['ArrowRight', 1], ['a', -1], ['d', 1], ['ф', -1], ['в', 1]]);
 
-export function mountGame(arena) {
+export async function mountGame(arena) {
+  const availableItems = items.filter((item) => item.weight > 0);
+  const textureFor = await loadGameTextures(availableItems);
   const field = arena.querySelector('.game-field');
   const overlay = arena.querySelector('.game-overlay');
   const start = arena.querySelector('[data-start]');
@@ -48,8 +51,7 @@ export function mountGame(arena) {
   particles.visible = false;
   scene.add(particles);
   const objects = [];
-  const templates = new Map(items.filter((item) => item.weight > 0)
-    .map((item) => [item.id, fallingObject(item)]));
+  const templates = new Map(availableItems.map((item) => [item.id, fallingObject(item, textureFor)]));
   const pressed = new Set();
 
   let halfWidth = 7;
@@ -160,6 +162,7 @@ export function mountGame(arena) {
       position.y -= worldStep * fallSpeed;
       if (!reducedMotion) {
         if (item.shape === 'car' || item.shape === 'box') {
+          model.rotation.x = Math.sin(position.y * 1.15) * 0.27;
           model.rotation.y = Math.sin(position.y * 1.5) * 0.34;
           model.rotation.z = Math.cos(position.y * 1.2) * 0.19;
         } else {

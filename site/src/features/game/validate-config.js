@@ -1,7 +1,9 @@
+import { boxFaces, textureOptions } from './texture-options.js';
+
 const shapes = ['capsule', 'box', 'blister', 'car'];
 const colorPattern = /^#[\da-f]{6}$/i;
 
-export function validateGameConfig({ progression, items }) {
+export function validateGameConfig({ progression, items }, hasTexture = () => true) {
   const fail = (path, message) => {
     throw new Error(`config/game.json → ${path}: ${message}`);
   };
@@ -37,11 +39,47 @@ export function validateGameConfig({ progression, items }) {
     number(`${path}.weight`, item.weight, 0, 1000);
     number(`${path}.fromLevel`, item.fromLevel ?? 1, 1, 100, true);
     number(`${path}.scale`, item.scale ?? 1, 0.5, 1.6);
+    if (item.texture !== undefined && item.textures !== undefined) {
+      fail(path, 'укажите texture или textures');
+    }
+    if (item.texture !== undefined) validateTexture(item.texture, `${path}.texture`);
+    if (item.textures !== undefined) {
+      if (item.shape !== 'box' || !item.textures || typeof item.textures !== 'object' || Array.isArray(item.textures)) {
+        fail(`${path}.textures`, 'отдельные грани доступны для формы box');
+      }
+      const faces = Object.entries(item.textures);
+      if (!faces.length) fail(`${path}.textures`, 'укажите хотя бы одну грань');
+      for (const [face, value] of faces) {
+        if (!boxFaces.includes(face)) fail(`${path}.textures.${face}`, `доступны ${boxFaces.join(', ')}`);
+        validateTexture(value, `${path}.textures.${face}`);
+      }
+    }
     validateEffect(item.effect, `${path}.effect`);
     if (item.onMiss !== undefined) validateEffect(item.onMiss, `${path}.onMiss`);
   }
   if (!items.some((item) => item.weight > 0 && (item.fromLevel ?? 1) === 1)) {
     fail('items', 'с первого уровня должен выпадать хотя бы один предмет');
+  }
+
+  function validateTexture(value, path) {
+    const options = textureOptions(value);
+    if (!options || typeof options !== 'object' || Object.keys(options).some((key) => key !== 'src' && key !== 'crop')) {
+      fail(path, 'ожидается имя файла или объект с полями src и crop');
+    }
+    const { src, crop } = options;
+    if (typeof src !== 'string' || !/\.(png|jpe?g|webp)$/.test(src)
+      || src.split('/').some((part) => !/^[\p{L}\p{N}_ -][\p{L}\p{N}_. -]*$/u.test(part))) {
+      fail(path, 'укажите относительный путь к png, jpg, jpeg или webp внутри game-textures');
+    }
+    if (!hasTexture(src)) fail(path, `файл game-textures/${src} не найден`);
+    if (crop === undefined) return;
+    if (!Array.isArray(crop) || crop.length !== 4 || crop.some((value) => !Number.isFinite(value))) {
+      fail(`${path}.crop`, 'ожидается массив [x, y, ширина, высота]');
+    }
+    const [x, y, width, height] = crop;
+    if (x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > 1 || y + height > 1) {
+      fail(`${path}.crop`, 'область должна помещаться внутри изображения от 0 до 1');
+    }
   }
 
   function validateEffect(effect, path) {

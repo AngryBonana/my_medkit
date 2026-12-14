@@ -77,3 +77,30 @@ test('tempo expires at the expected time and a new effect replaces it', () => {
   assert.equal(run.score, 0);
   assert.equal(run.lives, 0);
 });
+
+test('box textures accept multiple faces and crops from one image', () => {
+  const hasExample = (path) => path === 'package-example.png';
+  assert.doesNotThrow(() => validateGameConfig(config, hasExample));
+  const edited = structuredClone(config);
+  const box = edited.items.find((item) => item.id === 'box');
+  box.textures.left = 'missing.png';
+  assert.throws(() => validateGameConfig(edited, hasExample), /textures\.left.*файл/);
+  delete box.textures.left;
+  box.textures.top.crop = [0.8, 0.15, 0.5, 0.7];
+  assert.throws(() => validateGameConfig(edited, hasExample), /textures\.top\.crop/);
+});
+
+test('one image can be assigned to any model, and invalid paths and faces are rejected', () => {
+  const edited = structuredClone(config);
+  const capsule = edited.items.find((item) => item.id === 'mint');
+  capsule.texture = 'subfolder/текстура.webp';
+  assert.doesNotThrow(() => validateGameConfig(edited));
+  capsule.texture = '../private.png';
+  assert.throws(() => validateGameConfig(edited), /items\[0\]\.texture/);
+  delete capsule.texture;
+  capsule.textures = { front: 'package-example.png' };
+  assert.throws(() => validateGameConfig(edited), /textures.*box/);
+  delete capsule.textures;
+  edited.items.find((item) => item.id === 'box').textures.unknown = 'package-example.png';
+  assert.throws(() => validateGameConfig(edited), /textures\.unknown/);
+});
