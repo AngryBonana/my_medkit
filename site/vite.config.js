@@ -4,7 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { apk } from './scripts/apk.mjs';
+import { configuredApk } from './scripts/apk.mjs';
 import config from './config/game.json' with { type: 'json' };
 import { validateGameConfig } from './src/features/game/validate-config.js';
 
@@ -17,7 +17,9 @@ export default defineConfig({
   base: './',
   plugins: [{
     name: 'local-medkit-apk',
+    apply: 'serve',
     configureServer(server) {
+      const apk = configuredApk ?? fileURLToPath(new URL('../app/build/outputs/apk/debug/app-debug.apk', import.meta.url));
       server.middlewares.use('/download/my-medkit.apk', async (request, response, next) => {
         if (request.method !== 'GET' && request.method !== 'HEAD') return next();
 

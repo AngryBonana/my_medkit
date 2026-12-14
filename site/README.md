@@ -12,19 +12,21 @@ npm ci
 npm run dev
 ```
 
+Dev-сервер может отдавать локальный `app/build/outputs/apk/debug/app-debug.apk` для проверки скачивания. Чтобы проверить скачивание другого файла, запустите dev-сервер с заданной переменной `MEDKIT_APK`.
+
 ## Сборка для хостинга
 
-Из корня репозитория соберите тестовую Android-версию и затем соберите сайт.
+Соберите подписанный release APK с адресом API для пользователей через `-PmedkitBackendUrl=https://api.medkit.smotryashiy.ru`. Затем из корня репозитория передайте путь к готовому APK и соберите сайт.
 
 ```powershell
-./gradlew.bat :app:assembleDebug
+$env:MEDKIT_APK = 'C:/path/to/my-medkit-release.apk'
 cd site
 npm ci
 npm run build
 npm run preview
 ```
 
-Сайт копирует `app/build/outputs/apk/debug/app-debug.apk` в `dist/download/my-medkit.apk`. Чтобы выбрать другую уже подписанную сборку, перед запуском dev-сервера или сборкой задайте `$env:MEDKIT_APK = 'C:/path/to/my-medkit.apk'`. Стандартная debug-сборка рассчитана на локальную аптечку и сервер эмулятора. Для проверки входа и синхронизации с телефона укажите адрес доступного HTTPS-сервера при сборке APK через `"-PmedkitBackendUrl=https://your-api.example"`.
+Сборка копирует указанный APK в `dist/download/my-medkit.apk`. Если `MEDKIT_APK` отсутствует или файл по этому пути недоступен, команда завершится с ошибкой до генерации сайта.
 
 На хостинг загрузите **содержимое `site/dist/`** целиком. Включите выдачу `index.html` для запросов к директориям и тип `application/vnd.android.package-archive` для `.apk`. URL страниц заканчиваются на `/`. Правила перенаправления для SPA не нужны.
 

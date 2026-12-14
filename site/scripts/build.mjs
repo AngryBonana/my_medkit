@@ -2,9 +2,14 @@ import { copyFile, mkdir, open } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { apk } from './apk.mjs';
+import { configuredApk as apk } from './apk.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+
+if (!apk) {
+  console.error('Укажите путь к APK для публикации в переменной MEDKIT_APK.');
+  process.exit(1);
+}
 
 try {
   const file = await open(apk);
@@ -19,7 +24,7 @@ try {
   }
 } catch (error) {
   console.error(`Не удалось подготовить APK: ${apk}\n${error.message}`);
-  console.error('Соберите :app:assembleDebug или передайте путь к APK через MEDKIT_APK.');
+  console.error('Проверьте путь к готовому APK в MEDKIT_APK.');
   process.exit(1);
 }
 
