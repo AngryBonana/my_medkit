@@ -22,6 +22,7 @@ if (page === 'features') {
 
 if (page === 'play') {
   const arena = document.querySelector('.arena');
+  import('./features/game/guide.js').then(({ mountGuide }) => mountGuide(document.querySelector('[data-game-items]')));
   arena.querySelector('[data-start]').addEventListener('click', async function loadGame(event) {
     const start = event.currentTarget;
     start.disabled = true;

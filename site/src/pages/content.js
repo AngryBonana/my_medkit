@@ -22,7 +22,7 @@ function gamePromo(links) {
       <div class="game-promo-copy">
         ${tag('МИНИ-ИГРА')}
         <h2>Капсульный<br>переполох<span>.</span></h2>
-        <p>У аптечки проснулся аппетит. Ловите мятные капсулы и уворачивайтесь от помятых блистеров.</p>
+        <p>Ловите бонусы, меняйте темп игры и уворачивайтесь от всего, что отнимает жизни. С каждым уровнем предметы сыплются быстрее.</p>
         ${linkButton(links.play, 'Играть', 'game', 'light')}
       </div>
       <img src="${arcadeImage}" alt="Оранжевая игрушечная аптечка прыгает за капсулами" width="1254" height="1254" loading="lazy">
@@ -85,19 +85,29 @@ export function features(links) {
 export function play() {
   return `<div class="shell section page play-page">
     <header class="page-head">${tag('МИНИ-ИГРА НА THREE.JS')}<h1>Капсульный <em>переполох<span>.</span></em></h1>
-    <p>Накормите игрушечную аптечку мятными капсулами. Помятые красные блистеры отнимают очки.</p></header>
+    <p>Ловите бонусы и продержитесь как можно дольше. Чем выше уровень, тем быстрее и чаще падают предметы.</p></header>
     <section class="arena" aria-label="Капсульный переполох">
-      <div class="game-hud" hidden><span>Очки <output data-score>0</output></span><span>Время <output data-time>30</output> с</span><button type="button" data-pause aria-label="Поставить игру на паузу">Ⅱ</button></div>
+      <div class="game-hud" hidden>
+        <span>Очки <output data-score>0</output></span>
+        <span>Уровень <output data-level>1</output></span>
+        <span class="game-lives"><span aria-hidden="true">❤</span><output data-lives aria-label="Жизни"></output></span>
+        <button type="button" data-pause aria-label="Поставить игру на паузу">Ⅱ</button>
+      </div>
+      <div class="game-notices"><span data-pickup hidden></span><span data-effect hidden></span></div>
       <div class="game-field" tabindex="-1" aria-label="Игровое поле" aria-describedby="game-help"></div>
       <div class="game-overlay">
         <div class="game-intro">
           <h2 data-result>Аптечка голодна!</h2>
-          <p data-message role="status">30 секунд. Ведите мышью, пальцем или стрелками.</p>
+          <p data-message role="status">Ведите аптечку мышью, пальцем или стрелками. Игра закончится, когда кончатся жизни.</p>
           <button type="button" class="button button--primary" data-start>${icon('game', 20)} Начать игру</button>
         </div>
       </div>
     </section>
-    <div class="game-help" id="game-help"><span><i class="green"></i> Капсула +1</span><span><i class="red"></i> Мятый блистер −2</span><span>Esc — пауза</span></div>
+    <p class="game-help" id="game-help">Мышь, палец или стрелки — движение. Esc — пауза.</p>
+    <section class="game-guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">Что падает</h2>
+      <ul class="game-items" data-game-items></ul>
+    </section>
   </div>`;
 }
 

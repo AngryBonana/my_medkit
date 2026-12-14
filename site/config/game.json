@@ -1,0 +1,71 @@
+{
+  "progression": {
+    "lives": 3,
+    "secondsPerLevel": 15,
+    "fallSpeed": 3.2,
+    "maxFallSpeed": 8.5,
+    "spawnInterval": 0.95,
+    "minSpawnInterval": 0.35
+  },
+  "items": [
+    {
+      "id": "mint",
+      "name": "Мятная капсула",
+      "shape": "capsule",
+      "color": "#a6e966",
+      "accent": "#ffedcf",
+      "weight": 56,
+      "effect": { "score": 1 }
+    },
+    {
+      "id": "slow",
+      "name": "Замедлитель",
+      "shape": "capsule",
+      "color": "#71d9ff",
+      "accent": "#e4faff",
+      "weight": 12,
+      "effect": { "score": 1, "time": { "type": "slow", "multiplier": 0.55, "seconds": 5 } }
+    },
+    {
+      "id": "fast",
+      "name": "Турбокапсула",
+      "shape": "capsule",
+      "color": "#c499ff",
+      "accent": "#ffdf74",
+      "weight": 10,
+      "fromLevel": 2,
+      "effect": { "score": 3, "time": { "type": "fast", "multiplier": 1.65, "seconds": 5 } }
+    },
+    {
+      "id": "box",
+      "name": "Запасная коробочка",
+      "shape": "box",
+      "label": "+",
+      "color": "#f8cf56",
+      "accent": "#fff3c9",
+      "weight": 7,
+      "effect": { "score": 2, "lives": 1 }
+    },
+    {
+      "id": "blister",
+      "name": "Помятый блистер",
+      "shape": "blister",
+      "color": "#ee5150",
+      "accent": "#ca91aa",
+      "weight": 20,
+      "effect": { "score": -2, "lives": -1 }
+    },
+    {
+      "id": "ubn",
+      "name": "Машина УБН",
+      "shape": "car",
+      "label": "УБН",
+      "color": "#4055a1",
+      "accent": "#fff4d8",
+      "scale": 1.15,
+      "weight": 7,
+      "fromLevel": 2,
+      "effect": { "lives": -2 }
+    }
+  ]
+}

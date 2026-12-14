@@ -7,9 +7,6 @@ const caramel = material(0xae3e20);
 const ivory = material(0xffedcf);
 const ink = material(0x301c19);
 const pink = material(0xff877b);
-const mint = material(0xa6e966);
-const foil = material(0xca91aa);
-const cherry = material(0xee5150);
 const star = material(0xfaf49f);
 const sphere = new THREE.SphereGeometry(1, 16, 12);
 const pillTip = new THREE.SphereGeometry(0.21, 20, 12);
@@ -53,20 +50,64 @@ export function mascot() {
   return { body, mouth, tongue };
 }
 
-export function fallingObject(isBlister) {
+const rubber = material(0x171b28);
+const hub = material(0xc5cfe6);
+const glass = material(0x90dafa);
+const siren = material(0x64b5ff);
+const sirenRed = material(0xff3d55);
+
+function addLabel(group, label, y, z, width) {
+  if (!label) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.font = '800 85px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#18243a';
+  ctx.fillText(label, 256, 65, 490);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  mesh(group, new THREE.PlaneGeometry(width, width / 4),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }), 0, y, z);
+}
+
+export function fallingObject({ shape, color, accent, label, scale = 1 }) {
   const item = new THREE.Group();
-  if (isBlister) {
-    mesh(item, blisterBase, cherry);
+  const base = material(color);
+  const detail = material(accent);
+  if (shape === 'blister') {
+    mesh(item, blisterBase, base);
     for (const x of [-0.24, 0, 0.24]) {
-      for (const y of [-0.13, 0.13]) ellipsoid(item, foil, x, y, 0.065, 0.085, 0.085, 0.066);
+      for (const y of [-0.13, 0.13]) ellipsoid(item, detail, x, y, 0.065, 0.085, 0.085, 0.066);
+    }
+  } else if (shape === 'box') {
+    box(item, base, 0, 0, 0, 1.03, 0.62, 0.39);
+    box(item, detail, 0, 0, 0.202, 0.9, 0.31, 0.026);
+    addLabel(item, label, 0, 0.22, 0.73);
+  } else if (shape === 'car') {
+    box(item, base, 0, -0.07, 0, 1.52, 0.41, 0.64, 0.09);
+    box(item, base, -0.14, 0.23, 0, 0.94, 0.37, 0.6, 0.09);
+    box(item, glass, -0.15, 0.25, 0.31, 0.72, 0.2, 0.025);
+    box(item, base, -0.18, 0.25, 0.33, 0.055, 0.2, 0.016);
+    box(item, detail, 0, -0.04, 0.324, 1.3, 0.16, 0.035);
+    addLabel(item, label, -0.043, 0.35, 0.67);
+    box(item, siren, -0.26, 0.45, 0, 0.22, 0.12, 0.34);
+    box(item, sirenRed, -0.04, 0.45, 0, 0.18, 0.12, 0.34);
+    for (const x of [-0.47, 0.49]) {
+      for (const z of [-0.3, 0.3]) {
+        ellipsoid(item, rubber, x, -0.27, z, 0.17, 0.17, 0.095);
+        ellipsoid(item, hub, x, -0.27, z * 1.27, 0.084, 0.084, 0.028);
+      }
     }
   } else {
-    mesh(item, pillBarrel, mint, 0, 0.113);
-    mesh(item, pillBarrel, ivory, 0, -0.113);
-    mesh(item, pillTip, mint, 0, 0.227);
-    mesh(item, pillTip, ivory, 0, -0.227);
-    item.rotation.z = Math.PI / 4;
+    mesh(item, pillBarrel, base, 0, 0.113);
+    mesh(item, pillBarrel, detail, 0, -0.113);
+    mesh(item, pillTip, base, 0, 0.227);
+    mesh(item, pillTip, detail, 0, -0.227);
   }
+  item.scale.setScalar(scale);
   return item;
 }
 

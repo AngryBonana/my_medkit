@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import config from '../../../config/game.json';
 import { fallingObject, mascot, sparks } from './models.js';
 
-const ROUND = 30;
+import { activeTimeEffect, applyEffect, difficultyAt, effectText, pickItem } from './rules.js';
+
+const { progression, items } = config;
 const HALF_HEIGHT = 4;
 const PLAYER_Y = -2.95;
 const directions = new Map([['ArrowLeft', -1], ['ArrowRight', 1], ['a', -1], ['d', 1], ['ф', -1], ['в', 1]]);
@@ -12,7 +15,11 @@ export function mountGame(arena) {
   const start = arena.querySelector('[data-start]');
   const hud = arena.querySelector('.game-hud');
   const scoreOutput = arena.querySelector('[data-score]');
-  const timeOutput = arena.querySelector('[data-time]');
+  const levelOutput = arena.querySelector('[data-level]');
+  const livesOutput = arena.querySelector('[data-lives]');
+  const effectOutput = arena.querySelector('[data-effect]');
+  const pickupOutput = arena.querySelector('[data-pickup]');
+  const run = { score: 0, lives: progression.lives, elapsed: 0, time: null };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
 
@@ -41,18 +48,23 @@ export function mountGame(arena) {
   particles.visible = false;
   scene.add(particles);
   const objects = [];
+  const templates = new Map(items.filter((item) => item.weight > 0)
+    .map((item) => [item.id, fallingObject(item)]));
   const pressed = new Set();
 
   let halfWidth = 7;
   let target = 0;
-  let score = 0;
-  let elapsed = 0;
   let spawnIn = 0;
   let chomp = 0;
+  let pickupUntil = 0;
   let mode = 'ready';
   let lastFrame;
 
   const steer = (x) => THREE.MathUtils.clamp(x, -halfWidth + 1.04, halfWidth - 1.04);
+  const placeItem = (x, radius) => {
+    const limit = Math.max(0, halfWidth - radius);
+    return THREE.MathUtils.clamp(x, -limit, limit);
+  };
   const draw = () => renderer.render(scene, camera);
 
   function resize() {
@@ -66,13 +78,23 @@ export function mountGame(arena) {
     renderer.setSize(width, height, false);
     target = steer(target);
     body.position.x = steer(body.position.x);
-    for (const { model } of objects) model.position.x = steer(model.position.x);
+    for (const { model, radius } of objects) model.position.x = placeItem(model.position.x, radius);
     draw();
   }
 
-  function updateHud() {
-    scoreOutput.value = score;
-    timeOutput.value = Math.max(0, Math.ceil(ROUND - elapsed));
+  function updateHud(level, time) {
+    const rate = time?.multiplier.toLocaleString('ru');
+    const seconds = time && Math.ceil(time.until - run.elapsed);
+    const title = time?.type === 'slow' ? 'Замедление' : 'Ускорение';
+    const effect = time ? `${title} ×${rate} · ${seconds} с` : '';
+    if (scoreOutput.value !== String(run.score)) scoreOutput.value = run.score;
+    if (livesOutput.value !== String(run.lives)) livesOutput.value = run.lives;
+    if (levelOutput.value !== String(level)) levelOutput.value = level;
+    if (effectOutput.textContent !== effect) effectOutput.textContent = effect;
+    effectOutput.hidden = !time;
+    const tempo = time?.type ?? '';
+    if (arena.dataset.tempo !== tempo) arena.dataset.tempo = tempo;
+    pickupOutput.hidden = run.elapsed >= pickupUntil;
   }
 
   function showOverlay(title, message, label, nextMode) {
@@ -87,61 +109,87 @@ export function mountGame(arena) {
   }
 
   function pause() {
-    if (mode === 'running') showOverlay('Пауза', 'Капсулы подождут.', 'Продолжить', 'paused');
+    if (mode === 'running') showOverlay('Пауза', 'Предметы подождут.', 'Продолжить', 'paused');
   }
 
-  function spawn() {
-    const bad = elapsed > 3 && Math.random() < 0.26;
-    const model = fallingObject(bad);
-    model.position.set(steer((Math.random() * 2 - 1) * halfWidth), HALF_HEIGHT + 0.5, 0.4);
+  function spawn(level) {
+    const item = pickItem(items, level);
+    const model = templates.get(item.id).clone();
+    const radius = (item.shape === 'car' ? 0.81 : 0.55) * (item.scale ?? 1);
+    const availableWidth = Math.max(0, halfWidth - radius);
+    model.position.set((Math.random() * 2 - 1) * availableWidth, HALF_HEIGHT + radius, 0.4);
+    if (item.shape === 'capsule') model.rotation.z = Math.PI / 4;
     scene.add(model);
-    objects.push({ model, bad });
+    objects.push({ model, item, radius });
+  }
+
+  function affect(item, effect, missed) {
+    applyEffect(run, effect, progression.lives);
+    const details = effectText(effect);
+    pickupOutput.textContent = `${missed ? 'Пропуск · ' : ''}${item.name}${details ? ` · ${details}` : ''}`;
+    pickupUntil = run.elapsed + 1.7;
   }
 
   function tick(now) {
     if (lastFrame === undefined) lastFrame = now;
-    const dt = Math.min((now - lastFrame) / 1000, 0.06);
+    const dt = Math.min((now - lastFrame) / 1000, 0.12);
     lastFrame = now;
-    elapsed += dt;
-    if (elapsed >= ROUND) {
-      updateHud();
-      showOverlay('Время вышло!', `Очки за раунд — ${score}.`, 'Играть снова', 'ended');
-      return;
-    }
+    run.elapsed += dt;
+    const { level, fallSpeed, spawnInterval } = difficultyAt(run.elapsed, progression);
+    const time = activeTimeEffect(run);
+    const worldStep = dt * (time?.multiplier ?? 1);
 
     const movement = [...pressed].reduce((sum, direction) => sum + direction, 0);
     target = steer(target + movement * dt * 12);
     const gap = target - body.position.x;
     body.position.x += gap * (1 - Math.exp(-19 * dt));
     body.rotation.y = reducedMotion ? 0 : THREE.MathUtils.clamp(gap * 0.17, -0.35, 0.35);
-    body.position.y = PLAYER_Y + (reducedMotion ? 0 : Math.sin(elapsed * 8) * 0.06);
+    body.position.y = PLAYER_Y + (reducedMotion ? 0 : Math.sin(run.elapsed * 8) * 0.06);
 
-    spawnIn -= dt;
+    spawnIn -= worldStep;
     if (spawnIn <= 0) {
-      spawn();
-      spawnIn = Math.max(0.35, 0.78 - elapsed * 0.011);
+      spawn(level);
+      spawnIn += spawnInterval;
     }
 
     chomp = Math.max(0, chomp - dt);
     for (let i = objects.length - 1; i >= 0; i--) {
-      const { model, bad } = objects[i];
+      const { model, item, radius } = objects[i];
       const position = model.position;
-      position.y -= dt * (3.15 + elapsed * 0.064);
+      const previousY = position.y;
+      position.y -= worldStep * fallSpeed;
       if (!reducedMotion) {
-        model.rotation.x += dt * 2;
-        model.rotation.z += dt * 2.4;
+        if (item.shape === 'car' || item.shape === 'box') {
+          model.rotation.y = Math.sin(position.y * 1.5) * 0.34;
+          model.rotation.z = Math.cos(position.y * 1.2) * 0.19;
+        } else {
+          model.rotation.x += worldStep * 1.8;
+          model.rotation.z += worldStep * 1.4;
+        }
       }
-      const caught = Math.abs(position.x - body.position.x) < 0.76 && Math.abs(position.y - PLAYER_Y - 0.3) < 0.51;
+
+      const mouthY = PLAYER_Y + 0.3;
+      const caught = Math.abs(position.x - body.position.x) < 0.56 + radius * 0.55
+        && previousY >= mouthY - 0.3 && position.y <= mouthY + radius * 0.5;
+      const missed = position.y < -HALF_HEIGHT - radius;
       if (caught) {
-        score = Math.max(0, score + (bad ? -2 : 1));
-        if (!bad) {
+        affect(item, item.effect, false);
+        if ((item.effect.lives ?? 0) >= 0) {
           chomp = 0.38;
           particles.position.set(body.position.x, PLAYER_Y + 0.23, 0.75);
         }
+      } else if (missed && item.onMiss) {
+        affect(item, item.onMiss, true);
       }
-      if (caught || position.y < -HALF_HEIGHT - 0.5) {
+      if (caught || missed) {
         scene.remove(model);
         objects.splice(i, 1);
+      }
+      if (run.lives === 0) {
+        updateHud(level, activeTimeEffect(run));
+        draw();
+        showOverlay('Аптечка выдохлась!', `Очки — ${run.score}. Уровень — ${level}.`, 'Играть снова', 'ended');
+        return;
       }
     }
 
@@ -154,7 +202,7 @@ export function mountGame(arena) {
       spark.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
       spark.scale.setScalar(chomp * 0.25);
     }
-    updateHud();
+    updateHud(level, activeTimeEffect(run));
     draw();
   }
 
@@ -163,14 +211,15 @@ export function mountGame(arena) {
       for (const { model } of objects) scene.remove(model);
       objects.length = 0;
       body.position.set(0, PLAYER_Y, 0);
-      target = score = elapsed = spawnIn = chomp = 0;
+      target = spawnIn = chomp = pickupUntil = 0;
+      Object.assign(run, { score: 0, lives: progression.lives, elapsed: 0, time: null });
     }
     mode = 'running';
     lastFrame = undefined;
     start.disabled = false;
     overlay.hidden = true;
     hud.hidden = false;
-    updateHud();
+    updateHud(difficultyAt(run.elapsed, progression).level, activeTimeEffect(run));
     field.focus({ preventScroll: true });
     arena.scrollIntoView({ block: 'center' });
     renderer.setAnimationLoop(tick);

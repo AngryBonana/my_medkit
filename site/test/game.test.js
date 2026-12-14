@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import config from '../config/game.json' with { type: 'json' };
+import { activeTimeEffect, applyEffect, difficultyAt, pickItem } from '../src/features/game/rules.js';
+import { validateGameConfig } from '../src/features/game/validate-config.js';
+
+test('configuration supports all enabled shapes and rejects an invalid slow effect', () => {
+  assert.doesNotThrow(() => validateGameConfig(config));
+  const edited = structuredClone(config);
+  edited.items.find((item) => item.id === 'slow').effect.time.multiplier = 1.5;
+  assert.throws(() => validateGameConfig(edited), /items\[1\]\.effect\.time\.multiplier/);
+  edited.items = edited.items.map((item) => ({ ...item, fromLevel: 2 }));
+  edited.items[1].effect.time.multiplier = 0.5;
+  assert.throws(() => validateGameConfig(edited), /первого уровня/);
+});
+
+test('a custom rectangle can combine catch effects and set a separate miss effect', () => {
+  const edited = structuredClone(config);
+  const bonus = {
+    id: 'ice-box', name: 'Коробка льда', color: '#5BB7E4', accent: '#DAF6FF',
+    shape: 'box', label: 'ЛЁД', weight: 8, fromLevel: 3,
+    effect: { score: 2, time: { type: 'slow', multiplier: 0.6, seconds: 5 } },
+    onMiss: { lives: -1 },
+  };
+  edited.items.push(bonus);
+  assert.doesNotThrow(() => validateGameConfig(edited));
+  assert.equal(pickItem(edited.items, 2, 0.99).id, 'ubn');
+  assert.equal(pickItem(edited.items, 3, 0.99).id, bonus.id);
+  const run = { elapsed: 0, time: null, score: 0, lives: 3 };
+  applyEffect(run, bonus.effect, 3);
+  assert.equal(run.score, 2);
+  assert.equal(activeTimeEffect(run).multiplier, 0.6);
+  applyEffect(run, bonus.onMiss, 3);
+  assert.equal(run.lives, 2);
+});
+
+test('spawn selection respects weight, disabled types and unlock level', () => {
+  const items = [
+    { id: 'disabled', weight: 0 },
+    { id: 'common', weight: 3 },
+    { id: 'car', weight: 1, fromLevel: 2 },
+  ];
+  assert.equal(pickItem(items, 1, 0).id, 'common');
+  assert.equal(pickItem(items, 1, 0.99).id, 'common');
+  assert.equal(pickItem(items, 2, 0.74).id, 'common');
+  assert.equal(pickItem(items, 2, 0.75).id, 'car');
+});
+
+test('difficulty keeps gaining levels while speed and spawn rate approach safe limits', () => {
+  const settings = config.progression;
+  const start = difficultyAt(0, settings);
+  const next = difficultyAt(settings.secondsPerLevel, settings);
+  const late = difficultyAt(10_000, settings);
+  assert.equal(start.level, 1);
+  assert.equal(next.level, 2);
+  assert.ok(next.fallSpeed > start.fallSpeed && next.spawnInterval < start.spawnInterval);
+  assert.ok(late.level > next.level && late.fallSpeed <= settings.maxFallSpeed);
+  assert.ok(late.spawnInterval >= settings.minSpawnInterval);
+});
+
+test('tempo expires at the expected time and a new effect replaces it', () => {
+  const run = { elapsed: 10, time: null, score: 0, lives: 2 };
+  const maxLives = 3;
+  const effect = (id) => config.items.find((item) => item.id === id).effect;
+  applyEffect(run, effect('slow'), maxLives);
+  assert.equal(activeTimeEffect(run).type, 'slow');
+  run.elapsed = 14;
+  applyEffect(run, effect('fast'), maxLives);
+  run.elapsed = 18.9;
+  assert.equal(activeTimeEffect(run).type, 'fast');
+  run.elapsed = 19;
+  assert.equal(activeTimeEffect(run), null);
+  applyEffect(run, { lives: 9 }, maxLives);
+  assert.equal(run.lives, maxLives);
+  applyEffect(run, effect('ubn'), maxLives);
+  applyEffect(run, { score: -10, lives: -2 }, maxLives);
+  assert.equal(run.score, 0);
+  assert.equal(run.lives, 0);
+});

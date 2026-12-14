@@ -4,6 +4,10 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { apk } from './scripts/apk.mjs';
+import config from './config/game.json' with { type: 'json' };
+import { validateGameConfig } from './src/features/game/validate-config.js';
+
+validateGameConfig(config);
 
 const pages = ['index.html', 'features/index.html', 'play/index.html', 'download/index.html'];
 
