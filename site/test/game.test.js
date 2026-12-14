@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import config from '../config/game.json' with { type: 'json' };
-import { activeTimeEffect, applyEffect, difficultyAt, pickItem } from '../src/features/game/rules.js';
+import { activeTimeEffect, advanceHeat, applyEffect, difficultyAt, effectText, pickItem, usesHeat } from '../src/features/game/rules.js';
 import { validateGameConfig } from '../src/features/game/validate-config.js';
 
 test('configuration supports all enabled shapes and rejects an invalid slow effect', () => {
@@ -82,7 +82,7 @@ test('box textures accept multiple faces and crops from one image', () => {
   const hasExample = (path) => path === 'package-example.png';
   assert.doesNotThrow(() => validateGameConfig(config, hasExample));
   const edited = structuredClone(config);
-  const box = edited.items.find((item) => item.id === 'box');
+  const box = edited.items.find((item) => item.id === 'lyrica');
   box.textures.left = 'missing.png';
   assert.throws(() => validateGameConfig(edited, hasExample), /textures\.left.*файл/);
   delete box.textures.left;
@@ -101,6 +101,50 @@ test('one image can be assigned to any model, and invalid paths and faces are re
   capsule.textures = { front: 'package-example.png' };
   assert.throws(() => validateGameConfig(edited), /textures.*box/);
   delete capsule.textures;
-  edited.items.find((item) => item.id === 'box').textures.unknown = 'package-example.png';
+  edited.items.find((item) => item.id === 'lyrica').textures.unknown = 'package-example.png';
   assert.throws(() => validateGameConfig(edited), /textures\.unknown/);
+});
+
+test('named items keep the configured slow, fast and recovery effects', () => {
+  const item = (id) => config.items.find((entry) => entry.id === id);
+  assert.equal(item('slow').name, 'Лоперамид');
+  assert.deepEqual(item('slow').effect.time, { type: 'slow', multiplier: 0.75, seconds: 3 });
+  assert.equal(item('lyrica').textures.front.src, 'package-example.png');
+  assert.deepEqual(item('lyrica').effect.time, { type: 'slow', multiplier: 0.3, seconds: 10 });
+  assert.equal(item('fast').name, 'Кофеин');
+  assert.deepEqual(item('fast').effect.time, { type: 'fast', multiplier: 1.65, seconds: 5 });
+  assert.equal(item('box').name, 'Электролиты');
+  assert.equal(item('box').effect.lives, 1);
+});
+
+test('paracetamol clears heat and overheating takes one life per full gauge', () => {
+  const run = { elapsed: 0, heat: 0, score: 0, lives: 3 };
+  const rate = config.progression.heatPerSecond;
+  const effect = config.items.find((item) => item.id === 'paracetamol').effect;
+  assert.ok(usesHeat(config.items, rate));
+  assert.equal(advanceHeat(run, 10, rate), false);
+  assert.equal(run.heat, 30);
+  applyEffect(run, effect, 3);
+  assert.match(effectText(effect), /Сбрасывает жар/);
+  assert.equal(run.heat, 0);
+  assert.equal(run.lives, 3);
+  assert.equal(advanceHeat(run, 33, rate), false);
+  assert.equal(run.heat, 99);
+  assert.equal(advanceHeat(run, 1, rate), true);
+  assert.deepEqual({ heat: run.heat, lives: run.lives }, { heat: 0, lives: 2 });
+  assert.equal(advanceHeat(run, 1, rate), false);
+  assert.equal(run.lives, 2);
+});
+
+test('older configs can omit heat, and invalid heat values are rejected', () => {
+  const edited = structuredClone(config);
+  delete edited.progression.heatPerSecond;
+  delete edited.items.find((item) => item.id === 'paracetamol').effect.heat;
+  assert.doesNotThrow(() => validateGameConfig(edited));
+  assert.equal(usesHeat(edited.items), false);
+  edited.progression.heatPerSecond = -1;
+  assert.throws(() => validateGameConfig(edited), /progression\.heatPerSecond/);
+  edited.progression.heatPerSecond = 3;
+  edited.items.find((item) => item.id === 'paracetamol').effect.heat = -101;
+  assert.throws(() => validateGameConfig(edited), /effect\.heat/);
 });

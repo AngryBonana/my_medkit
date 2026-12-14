@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import config from '../../../config/game.json';
 import { fallingObject, mascot, sparks } from './models.js';
 
-import { activeTimeEffect, applyEffect, difficultyAt, effectText, pickItem } from './rules.js';
+import { activeTimeEffect, advanceHeat, applyEffect, difficultyAt, effectText, pickItem, usesHeat } from './rules.js';
 import { loadGameTextures } from './textures.js';
 
 const { progression, items } = config;
@@ -18,11 +18,16 @@ export async function mountGame(arena) {
   const start = arena.querySelector('[data-start]');
   const hud = arena.querySelector('.game-hud');
   const scoreOutput = arena.querySelector('[data-score]');
+  const heatMeter = arena.querySelector('.game-heat');
+  const heatProgress = arena.querySelector('[data-heat]');
+  const heatOutput = arena.querySelector('[data-heat-value]');
+  const heatRate = progression.heatPerSecond ?? 0;
+  const hasHeat = usesHeat(availableItems, heatRate);
   const levelOutput = arena.querySelector('[data-level]');
   const livesOutput = arena.querySelector('[data-lives]');
   const effectOutput = arena.querySelector('[data-effect]');
   const pickupOutput = arena.querySelector('[data-pickup]');
-  const run = { score: 0, lives: progression.lives, elapsed: 0, time: null };
+  const run = { score: 0, lives: progression.lives, elapsed: 0, heat: 0, time: null };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
 
@@ -91,6 +96,12 @@ export async function mountGame(arena) {
     const effect = time ? `${title} ×${rate} · ${seconds} с` : '';
     if (scoreOutput.value !== String(run.score)) scoreOutput.value = run.score;
     if (livesOutput.value !== String(run.lives)) livesOutput.value = run.lives;
+    const heat = Math.floor(run.heat);
+    if (heatProgress.value !== heat) {
+      heatProgress.value = heat;
+      heatOutput.textContent = `${heat}%`;
+      heatMeter.dataset.hot = String(heat >= 75);
+    }
     if (levelOutput.value !== String(level)) levelOutput.value = level;
     if (effectOutput.textContent !== effect) effectOutput.textContent = effect;
     effectOutput.hidden = !time;
@@ -188,12 +199,20 @@ export async function mountGame(arena) {
         scene.remove(model);
         objects.splice(i, 1);
       }
-      if (run.lives === 0) {
-        updateHud(level, activeTimeEffect(run));
-        draw();
-        showOverlay('Аптечка выдохлась!', `Очки — ${run.score}. Уровень — ${level}.`, 'Играть снова', 'ended');
-        return;
-      }
+      if (run.lives === 0) break;
+    }
+
+    const overheated = run.lives > 0 && advanceHeat(run, dt, heatRate);
+    if (overheated) {
+      pickupOutput.textContent = 'Перегрев · −1 ❤';
+      pickupUntil = run.elapsed + 1.7;
+    }
+    if (run.lives === 0) {
+      updateHud(level, activeTimeEffect(run));
+      draw();
+      const title = overheated ? 'Аптечка перегрелась!' : 'Аптечка выдохлась!';
+      showOverlay(title, `Очки — ${run.score}. Уровень — ${level}.`, 'Играть снова', 'ended');
+      return;
     }
 
     mouth.scale.y = 0.068 + chomp * 0.23;
@@ -215,13 +234,14 @@ export async function mountGame(arena) {
       objects.length = 0;
       body.position.set(0, PLAYER_Y, 0);
       target = spawnIn = chomp = pickupUntil = 0;
-      Object.assign(run, { score: 0, lives: progression.lives, elapsed: 0, time: null });
+      Object.assign(run, { score: 0, lives: progression.lives, elapsed: 0, heat: 0, time: null });
     }
     mode = 'running';
     lastFrame = undefined;
     start.disabled = false;
     overlay.hidden = true;
     hud.hidden = false;
+    heatMeter.hidden = !hasHeat;
     updateHud(difficultyAt(run.elapsed, progression).level, activeTimeEffect(run));
     field.focus({ preventScroll: true });
     arena.scrollIntoView({ block: 'center' });

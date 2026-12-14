@@ -93,6 +93,11 @@ export function play() {
         <span class="game-lives"><span aria-hidden="true">❤</span><output data-lives aria-label="Жизни"></output></span>
         <button type="button" data-pause aria-label="Поставить игру на паузу">Ⅱ</button>
       </div>
+      <div class="game-heat" hidden>
+        <span id="game-heat-label">Жар</span>
+        <progress max="100" value="0" aria-labelledby="game-heat-label" data-heat></progress>
+        <span data-heat-value aria-hidden="true">0%</span>
+      </div>
       <div class="game-notices"><span data-pickup hidden></span><span data-effect hidden></span></div>
       <div class="game-field" tabindex="-1" aria-label="Игровое поле" aria-describedby="game-help"></div>
       <div class="game-overlay">
@@ -103,7 +108,7 @@ export function play() {
         </div>
       </div>
     </section>
-    <p class="game-help" id="game-help">Мышь, палец или стрелки — движение. Esc — пауза.</p>
+    <p class="game-help" id="game-help">Мышь, палец или стрелки — движение. Esc — пауза. <span data-heat-help hidden>При 100% жара теряется жизнь, а шкала обнуляется.</span></p>
     <section class="game-guide" aria-labelledby="guide-title">
       <h2 id="guide-title">Что падает</h2>
       <ul class="game-items" data-game-items></ul>

@@ -20,6 +20,8 @@ export function validateGameConfig({ progression, items }, hasTexture = () => tr
   number('progression.spawnInterval', progression.spawnInterval, 0.2, 4);
   number('progression.minSpawnInterval', progression.minSpawnInterval, 0.2, progression.spawnInterval);
 
+  number('progression.heatPerSecond', progression.heatPerSecond ?? 0, 0, 20);
+
   if (!Array.isArray(items) || !items.length) fail('items', 'нужен хотя бы один предмет');
   const ids = new Set();
   for (const [index, item] of items.entries()) {
@@ -85,10 +87,11 @@ export function validateGameConfig({ progression, items }, hasTexture = () => tr
   function validateEffect(effect, path) {
     if (!effect || typeof effect !== 'object' || Array.isArray(effect)) fail(path, 'ожидается объект эффектов');
     for (const key of Object.keys(effect)) {
-      if (!['score', 'lives', 'time'].includes(key)) fail(`${path}.${key}`, 'неизвестный эффект');
+      if (!['score', 'lives', 'heat', 'time'].includes(key)) fail(`${path}.${key}`, 'неизвестный эффект');
     }
     number(`${path}.score`, effect.score ?? 0, -100, 100, true);
     number(`${path}.lives`, effect.lives ?? 0, -9, 9, true);
+    number(`${path}.heat`, effect.heat ?? 0, -100, 100, true);
     if (effect.time === undefined) return;
     const time = effect.time;
     if (time?.type !== 'slow' && time?.type !== 'fast') fail(`${path}.time.type`, 'укажите slow или fast');

@@ -1,7 +1,8 @@
 import config from '../../../config/game.json';
-import { effectText } from './rules.js';
+import { effectText, usesHeat } from './rules.js';
 
 export function mountGuide(list) {
+  document.querySelector('[data-heat-help]').hidden = !usesHeat(config.items, config.progression.heatPerSecond);
   for (const item of config.items.filter(({ weight }) => weight > 0)) {
     const row = document.createElement('li');
     const swatch = document.createElement('i');

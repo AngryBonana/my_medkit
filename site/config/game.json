@@ -5,7 +5,8 @@
     "fallSpeed": 3.2,
     "maxFallSpeed": 8.5,
     "spawnInterval": 0.95,
-    "minSpawnInterval": 0.35
+    "minSpawnInterval": 0.35,
+    "heatPerSecond": 3
   },
   "items": [
     {
@@ -19,16 +20,29 @@
     },
     {
       "id": "slow",
-      "name": "Замедлитель",
+      "name": "Лоперамид",
       "shape": "capsule",
       "color": "#71d9ff",
       "accent": "#e4faff",
       "weight": 12,
-      "effect": { "score": 1, "time": { "type": "slow", "multiplier": 0.55, "seconds": 5 } }
+      "effect": { "score": 1, "time": { "type": "slow", "multiplier": 0.75, "seconds": 3 } }
+    },
+    {
+      "id": "lyrica",
+      "name": "Лирика",
+      "shape": "box",
+      "color": "#71d9ff",
+      "accent": "#e4faff",
+      "textures": {
+        "front": { "src": "package-example.png", "crop": [0.061, 0.213, 0.894, 0.625] },
+        "top": { "src": "package-example.png", "crop": [0.067, 0.122, 0.869, 0.075] }
+      },
+      "weight": 6,
+      "effect": { "score": 1, "time": { "type": "slow", "multiplier": 0.3, "seconds": 10 } }
     },
     {
       "id": "fast",
-      "name": "Турбокапсула",
+      "name": "Кофеин",
       "shape": "capsule",
       "color": "#c499ff",
       "accent": "#ffdf74",
@@ -38,17 +52,23 @@
     },
     {
       "id": "box",
-      "name": "Запасная коробочка",
+      "name": "Электролиты",
       "shape": "box",
-      "label": "+",
+      "label": "ЭЛЕКТРОЛИТЫ",
       "color": "#f3f4f4",
       "accent": "#071745",
-      "textures": {
-        "front": { "src": "package-example.png", "crop": [0.061, 0.213, 0.894, 0.625] },
-        "top": { "src": "package-example.png", "crop": [0.067, 0.122, 0.869, 0.075] }
-      },
       "weight": 7,
       "effect": { "score": 2, "lives": 1 }
+    },
+    {
+      "id": "paracetamol",
+      "name": "Парацетамол",
+      "shape": "box",
+      "label": "ПАРАЦЕТАМОЛ",
+      "color": "#fff1ea",
+      "accent": "#f49d81",
+      "weight": 14,
+      "effect": { "score": 1, "heat": -100 }
     },
     {
       "id": "blister",

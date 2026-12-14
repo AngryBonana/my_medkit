@@ -22,7 +22,20 @@ export function pickItem(items, level, random = Math.random()) {
 export function applyEffect(run, effect, maxLives) {
   run.score = Math.max(0, run.score + (effect.score ?? 0));
   run.lives = Math.max(0, Math.min(maxLives, run.lives + (effect.lives ?? 0)));
+  if (effect.heat !== undefined) run.heat = Math.max(0, Math.min(100, run.heat + effect.heat));
   if (effect.time) run.time = { ...effect.time, until: run.elapsed + effect.time.seconds };
+}
+
+export function usesHeat(items, rate = 0) {
+  return rate > 0 || items.some((item) => item.weight > 0 && (item.effect.heat > 0 || item.onMiss?.heat > 0));
+}
+
+export function advanceHeat(run, seconds, rate) {
+  run.heat += seconds * rate;
+  if (run.heat < 100) return false;
+  run.heat = 0;
+  run.lives -= 1;
+  return true;
 }
 
 export function activeTimeEffect(run) {
@@ -34,6 +47,7 @@ export function effectText(effect) {
   return [
     effect.score && `${signed(effect.score)} очк.`,
     effect.lives && `${signed(effect.lives)} ❤`,
+    effect.heat === -100 ? 'Сбрасывает жар' : effect.heat && `${signed(effect.heat)}% жара`,
     effect.time && `×${effect.time.multiplier.toLocaleString('ru')} на ${effect.time.seconds} с`,
   ].filter(Boolean).join(' · ');
 }

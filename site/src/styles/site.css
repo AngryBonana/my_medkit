@@ -119,6 +119,11 @@ i.red { background: #c34e48; }
 .game-hud > span { padding: .5rem .7rem; background: #10291feb; border: 1px solid #cae5bb6b; border-radius: 9px; }
 .game-hud output { margin-left: .3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .game-hud .game-lives { color: #ffcbcb; }
+.game-heat { pointer-events: none; position: absolute; z-index: 1; inset: 56px auto auto 13px; display: flex; align-items: center; gap: .45rem; padding: .32rem .55rem; background: #10291feb; border: 1px solid #cae5bb6b; border-radius: 9px; font-size: .79rem; }
+.game-heat progress { accent-color: #efb25f; width: clamp(62px, 13vw, 125px); height: .64rem; }
+.game-heat[data-hot="true"] progress { accent-color: #ff7468; }
+.game-heat [data-heat-value] { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+.game-heat:not([hidden]) + .game-notices { top: 94px; }
 .game-notices { pointer-events: none; position: absolute; z-index: 1; inset: 58px 12px auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; font-size: .84rem; text-align: center; }
 .game-notices span { padding: .35rem .7rem; background: #10291feb; border: 1px solid #cae5bb6b; border-radius: 9px; }
 .arena[data-tempo="slow"] [data-effect] { background: #0c4660; color: #e5faff; }
@@ -169,6 +174,8 @@ i.red { background: #c34e48; }
   .page { padding-top: 34px; }
   .game-hud { inset: 9px 9px auto; font-size: .75rem; }
   .game-hud > span { padding: .46rem .4rem; }
+  .game-heat { top: 51px; left: 9px; }
+  .game-heat:not([hidden]) + .game-notices { top: 86px; }
   .arena { aspect-ratio: 4 / 5; min-height: 320px; border-radius: 16px; }
   .footer-inner { flex-wrap: wrap; justify-content: flex-start; gap: 10px 20px; padding-block: 14px; }
   .footer-inner nav { width: 100%; }
