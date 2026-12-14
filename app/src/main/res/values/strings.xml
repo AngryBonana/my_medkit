@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Medtracker</string>
+    <string name="account_sign_in">Войти в аккаунт</string>
+    <string name="account_local_mode">Локальная аптечка</string>
+    <string name="account_expired">Войдите снова, чтобы возобновить синхронизацию.</string>
+    <string name="account_connecting">Подключение…</string>
+    <string name="account_logout_error">Не удалось выйти из аккаунта</string>
+    <string name="account_password_length">Пароль должен занимать от 8 до 72 байт</string>
+    <string name="account_guest_import">При входе лекарства из локальной аптечки будут добавлены в этот аккаунт.</string>
+    <string name="account_invalid_input">Проверьте email и пароль</string>
+    <string name="account_invalid_credentials">Неверный email или пароль</string>
+    <string name="account_email_exists">Аккаунт с таким email уже существует</string>
+    <string name="account_server_unavailable">Сервер временно недоступен</string>
+    <string name="account_server_not_configured">Сервер аккаунтов не настроен</string>
+    <string name="account_connection_error">Не удалось войти. Проверьте подключение и повторите попытку.</string>
+    <string name="account_session_error">Не удалось сохранить сеанс на устройстве</string>
+    <string name="medicine_name_too_long">Введите максимум %1$d символов</string>
+    <string name="medicine_saving">Сохранение…</string>
+    <string name="medicine_read_error">Не удалось прочитать аптечку</string>
+    <string name="medicine_save_error">Не удалось сохранить лекарство</string>
+    <string name="medicine_delete_error">Не удалось удалить лекарство</string>
+    <string name="medicine_photo_save_error">Не удалось сохранить фото. Попробуйте ещё раз.</string>
+</resources>

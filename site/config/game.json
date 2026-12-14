@@ -1,0 +1,95 @@
+{
+  "progression": {
+    "lives": 3,
+    "secondsPerLevel": 15,
+    "fallSpeed": 3.2,
+    "maxFallSpeed": 8.5,
+    "spawnInterval": 0.95,
+    "minSpawnInterval": 0.35,
+    "heatPerSecond": 3
+  },
+  "items": [
+    {
+      "id": "mint",
+      "name": "Мятная капсула",
+      "shape": "capsule",
+      "color": "#a6e966",
+      "accent": "#ffedcf",
+      "weight": 56,
+      "effect": { "score": 1 }
+    },
+    {
+      "id": "slow",
+      "name": "Лоперамид",
+      "shape": "capsule",
+      "color": "#71d9ff",
+      "accent": "#e4faff",
+      "weight": 12,
+      "effect": { "score": 1, "time": { "type": "slow", "multiplier": 0.75, "seconds": 3 } }
+    },
+    {
+      "id": "lyrica",
+      "name": "Лирика",
+      "shape": "box",
+      "color": "#71d9ff",
+      "accent": "#e4faff",
+      "textures": {
+        "front": { "src": "package-example.png", "crop": [0.061, 0.213, 0.894, 0.625] },
+        "top": { "src": "package-example.png", "crop": [0.067, 0.122, 0.869, 0.075] }
+      },
+      "weight": 6,
+      "effect": { "score": 1, "time": { "type": "slow", "multiplier": 0.3, "seconds": 10 } }
+    },
+    {
+      "id": "fast",
+      "name": "Кофеин",
+      "shape": "capsule",
+      "color": "#c499ff",
+      "accent": "#ffdf74",
+      "weight": 10,
+      "fromLevel": 2,
+      "effect": { "score": 3, "time": { "type": "fast", "multiplier": 1.65, "seconds": 5 } }
+    },
+    {
+      "id": "box",
+      "name": "Электролиты",
+      "shape": "box",
+      "label": "ЭЛЕКТРОЛИТЫ",
+      "color": "#f3f4f4",
+      "accent": "#071745",
+      "weight": 7,
+      "effect": { "score": 2, "lives": 1 }
+    },
+    {
+      "id": "paracetamol",
+      "name": "Парацетамол",
+      "shape": "box",
+      "label": "ПАРАЦЕТАМОЛ",
+      "color": "#fff1ea",
+      "accent": "#f49d81",
+      "weight": 14,
+      "effect": { "score": 1, "heat": -100 }
+    },
+    {
+      "id": "blister",
+      "name": "Помятый блистер",
+      "shape": "blister",
+      "color": "#ee5150",
+      "accent": "#ca91aa",
+      "weight": 20,
+      "effect": { "score": -2, "lives": -1 }
+    },
+    {
+      "id": "ubn",
+      "name": "Машина УБН",
+      "shape": "car",
+      "label": "УБН",
+      "color": "#4055a1",
+      "accent": "#fff4d8",
+      "scale": 1.15,
+      "weight": 7,
+      "fromLevel": 2,
+      "effect": { "lives": -2 }
+    }
+  ]
+}
