@@ -85,7 +85,8 @@ export function features(links) {
 export function play() {
   return `<div class="shell section page play-page">
     <header class="page-head">${tag('МИНИ-ИГРА НА THREE.JS')}<h1>Капсульный <em>переполох<span>.</span></em></h1>
-    <p>Ловите бонусы и продержитесь как можно дольше. Чем выше уровень, тем быстрее и чаще падают предметы.</p></header>
+    <p>Ловите бонусы и продержитесь как можно дольше. Чем выше уровень, тем быстрее и чаще падают предметы.</p>
+    <p class="play-disclaimer">Эффекты препаратов в игре условны. Не используйте игру как руководство по применению лекарств.</p></header>
     <section class="arena" aria-label="Капсульный переполох">
       <div class="game-hud" hidden>
         <span>Очки <output data-score>0</output></span>
@@ -120,11 +121,18 @@ export function download(links) {
   return `<div class="shell section page">
     <section class="download-hero">
       <div class="page-head">${tag('ТЕСТОВАЯ СБОРКА · ANDROID')}<h1>Моя аптечка<br><em>для Android<span>.</span></em></h1>
-        <p>Скачайте APK и попробуйте собрать домашнюю аптечку на телефоне.</p>
+        <p>Тестовая версия для ознакомления. Скачайте APK и попробуйте собрать домашнюю аптечку на телефоне.</p>
         <div class="actions"><a class="button button--primary" href="./my-medkit.apk" download="my-medkit.apk">${icon('download', 20)} Скачать APK</a></div>
         <div class="hero-meta">${icon('android', 19)} Android 7.0 и новее</div>
+        <a class="download-terms-link" href="#demo-terms">Условия использования тестовой версии</a>
       </div>
       <div class="download-art"><img src="${heroImage}" alt="Игрушечная аптечка рядом с упаковками лекарств" width="1360" height="907"></div>
+    </section>
+    <section class="demo-terms" id="demo-terms" aria-labelledby="demo-terms-title">
+      <h2 id="demo-terms-title">Условия использования</h2>
+      <p>Сайт, мини-игра и APK предназначены только для демонстрации проекта и тестирования. Материалы сайта не являются публичной офертой.</p>
+      <p>Тестовая сборка предоставляется «как есть», без гарантий бесперебойной работы, точности данных или пригодности для конкретной цели. В пределах, допускаемых применимым законодательством, разработчики не несут ответственности за убытки, сбои или потерю данных, связанные с использованием сайта, игры или тестовой сборки.</p>
+      <p>«Моя аптечка» предназначена для учёта запасов. Материалы сайта и приложения не являются медицинскими рекомендациями.</p>
     </section>
     <section class="install" aria-labelledby="install-title">
       <h2 id="install-title">Как установить</h2>

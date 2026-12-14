@@ -28,5 +28,9 @@ export function mountLayout(page, links) {
       ${brand}
       <span>Домашняя аптечка для Android</span>
       <nav aria-label="Ссылки в подвале">${item('features', 'Возможности')}${item('download', 'Скачать APK')}</nav>
+    </div>
+    <div class="shell footer-legal">
+      <p>Только для демонстрации и тестирования. Материалы сайта не являются публичной офертой.</p>
+      <a href="${links.download}#demo-terms">Условия использования</a>
     </div>`;
 }

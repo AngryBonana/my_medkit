@@ -141,6 +141,13 @@ i.red { background: #c34e48; }
 .download-hero { display: grid; grid-template-columns: 1fr .95fr; align-items: center; gap: 24px; }
 .download-hero .page-head { margin-bottom: 0; }
 .download-hero h1 { font-size: clamp(3rem, 6vw, 5.7rem); }
+.play-page .play-disclaimer { max-width: 62ch; margin-top: .55rem; font-size: .88rem; }
+.download-terms-link, .footer-legal a { color: var(--forest); text-decoration: underline; text-underline-offset: .2em; }
+.download-terms-link { display: inline-block; margin-top: .7rem; font-size: .85rem; }
+.demo-terms { max-width: 76ch; margin-top: 37px; padding: clamp(16px, 3.2vw, 29px); border: 1px solid var(--line); border-radius: 18px; background: #fffefa; scroll-margin-top: 16px; }
+.demo-terms h2 { font-size: clamp(1.45rem, 3vw, 2.2rem); }
+.demo-terms p { margin-top: .72rem; }
+.footer-legal { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .45rem 1rem; padding-block: 12px 17px; border-top: 1px solid var(--line); font-size: .82rem; }
 .install { margin-top: 46px; }
 .install ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding-left: 0; list-style-position: inside; }
 .install li { padding: 19px; border: 1px solid var(--line); background: #fffefa; border-radius: 16px; }
