@@ -1,0 +1,43 @@
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+import { apk } from './scripts/apk.mjs';
+
+const pages = ['index.html', 'features/index.html', 'play/index.html', 'download/index.html'];
+
+export default defineConfig({
+  base: './',
+  plugins: [{
+    name: 'local-medkit-apk',
+    configureServer(server) {
+      server.middlewares.use('/download/my-medkit.apk', async (request, response, next) => {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return next();
+
+        let file;
+        try {
+          file = await stat(apk);
+          if (!file.isFile()) return next();
+        } catch {
+          response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          response.end('Соберите :app:assembleDebug или передайте путь к APK через MEDKIT_APK.');
+          return;
+        }
+
+        response.writeHead(200, {
+          'Content-Type': 'application/vnd.android.package-archive',
+          'Content-Disposition': 'attachment; filename="my-medkit.apk"',
+          'Content-Length': file.size,
+        });
+        if (request.method === 'HEAD') return response.end();
+        await pipeline(createReadStream(apk), response).catch(() => response.destroy());
+      });
+    },
+  }],
+  build: {
+    rollupOptions: {
+      input: pages.map((page) => fileURLToPath(new URL(page, import.meta.url))),
+    },
+  },
+});
